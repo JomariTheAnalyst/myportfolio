@@ -1,0 +1,267 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Owner {
+  id          String   @id @default(cuid())
+  name        String
+  email       String   @unique
+  bio         String?
+  location    String?
+  website     String?
+  githubUrl   String?
+  linkedinUrl String?
+  twitterUrl  String?
+  avatar      String?
+  resume      String?  // PDF file path
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Profile-specific data
+  profiles Profile[]
+  
+  @@map("owners")
+}
+
+model Profile {
+  id          String      @id @default(cuid())
+  type        ProfileType
+  title       String      // e.g., "Senior Software Engineer"
+  description String?
+  isActive    Boolean     @default(true)
+  ownerId     String
+  owner       Owner       @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  // Related content
+  projects      Project[]
+  achievements  Achievement[]
+  skills        Skill[]
+  testimonials  Testimonial[]
+  experiences   Experience[]
+
+  @@map("profiles")
+}
+
+enum ProfileType {
+  SOFTWARE_ENGINEER
+  MACHINE_LEARNING_ENGINEER
+  DATA_ANALYST
+}
+
+model Project {
+  id          String        @id @default(cuid())
+  title       String
+  description String
+  content     String?       // Rich content/markdown
+  status      ProjectStatus @default(DRAFT)
+  featured    Boolean       @default(false)
+  startDate   DateTime?
+  endDate     DateTime?
+  githubUrl   String?
+  liveUrl     String?
+  imageUrl    String?
+  videoUrl    String?
+  tags        String        // JSON array of tags
+  profileId   String
+  profile     Profile       @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  // Relations
+  media     Media[]
+  reactions Reaction[]
+  roadmapItems RoadmapItem[]
+
+  @@map("projects")
+}
+
+enum ProjectStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+model Achievement {
+  id          String   @id @default(cuid())
+  title       String
+  description String
+  date        DateTime
+  category    String   // e.g., "Award", "Certification", "Recognition"
+  issuer      String?  // Organization that issued the achievement
+  url         String?  // Link to certificate or proof
+  imageUrl    String?
+  profileId   String
+  profile     Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("achievements")
+}
+
+model Skill {
+  id          String    @id @default(cuid())
+  name        String
+  category    SkillType
+  level       Int       @default(1) // 1-5 proficiency level
+  description String?
+  yearsOfExp  Int?
+  profileId   String
+  profile     Profile   @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@map("skills")
+}
+
+enum SkillType {
+  TECHNICAL
+  TOOLS
+  SOFT_SKILLS
+}
+
+model Experience {
+  id          String   @id @default(cuid())
+  title       String   // Job title
+  company     String
+  description String
+  startDate   DateTime
+  endDate     DateTime?
+  current     Boolean  @default(false)
+  location    String?
+  companyUrl  String?
+  profileId   String
+  profile     Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("experiences")
+}
+
+model Testimonial {
+  id        String   @id @default(cuid())
+  name      String   // Person giving testimonial
+  role      String   // Their job title
+  company   String?
+  content   String
+  rating    Int?     @default(5) // 1-5 stars
+  avatar    String?
+  linkedinUrl String?
+  profileId String
+  profile   Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("testimonials")
+}
+
+model Media {
+  id        String    @id @default(cuid())
+  filename  String
+  originalName String
+  mimeType  String
+  size      Int
+  url       String
+  alt       String?
+  projectId String?
+  project   Project?  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@map("media")
+}
+
+model RoadmapItem {
+  id          String       @id @default(cuid())
+  title       String
+  description String
+  status      RoadmapStatus @default(UPCOMING)
+  priority    Int          @default(1) // 1-5 priority level
+  startDate   DateTime?
+  endDate     DateTime?
+  progress    Int          @default(0) // 0-100 percentage
+  projectId   String?
+  project     Project?     @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@map("roadmap_items")
+}
+
+enum RoadmapStatus {
+  UPCOMING
+  IN_PROGRESS
+  COMPLETED
+  ON_HOLD
+  CANCELLED
+}
+
+model FAQ {
+  id        String   @id @default(cuid())
+  question  String
+  answer    String
+  category  String?
+  order     Int      @default(0)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("faqs")
+}
+
+model Reaction {
+  id        String      @id @default(cuid())
+  type      ReactionType
+  projectId String
+  project   Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  ipAddress String      // To prevent spam
+  userAgent String?
+  createdAt DateTime    @default(now())
+
+  @@unique([projectId, ipAddress, type])
+  @@map("reactions")
+}
+
+enum ReactionType {
+  LIKE
+  LOVE
+  FIRE
+  CLAP
+  MIND_BLOWN
+}
+
+model AIKnowledge {
+  id        String   @id @default(cuid())
+  keyword   String   @unique
+  response  String
+  category  String?
+  weight    Float    @default(1.0)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("ai_knowledge")
+}
+
+model VisitorAnalytics {
+  id        String   @id @default(cuid())
+  page      String
+  ipAddress String
+  userAgent String?
+  country   String?
+  city      String?
+  referrer  String?
+  createdAt DateTime @default(now())
+
+  @@map("visitor_analytics")
+}
+
